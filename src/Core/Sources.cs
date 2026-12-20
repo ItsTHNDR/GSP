@@ -123,48 +123,39 @@ public static class Sources
         }
     }
 
-    // ---------- Overwatch: Blizzard's own ranges plus the cloud regions it rents ----------
+    // ---------- Overwatch: one row per datacenter (the same split dropship uses) ----------
 
     /// <summary>
-    /// Gcp = Google Cloud region name starts, so new zones Google adds (us-west8, me-west1...) are covered too: a zone missing
-    /// from every list never gets blocked, and Overwatch can land there. Approx = AWS region near it, pinged over TCP when
-    /// Blizzard's own test IP doesn't answer.
+    /// Each datacenter is either Blizzard's own IPs or one Google Cloud region. Ping = an IP inside it that answers pings;
+    /// Approx = when that IP doesn't answer (shown with a ~): a nearby AWS region pinged over TCP, or a nearby IP on the same network.
     /// </summary>
-    sealed record OwRegion(string Id, string Name, string Codes, string? Ping, string Approx, string[] Blizzard, string[] Gcp, string[] Aws);
+    sealed record OwDc(string Code, string Name, string Country, string Ping, string Approx, string[] Blizzard, string? Gcp);
 
-    static readonly OwRegion[] OwRegions =
+    static readonly OwDc[] OwDcs =
     [
-        new("us-west", "USA West", "LAX1 · GUW2", "24.105.30.129", "us-west-1", ["24.105.8.0/21", "24.105.30.0/24", "64.224.24.0/23"], ["us-west"], []),
-        new("us-central", "USA Central", "ORD1 · GUC1", "24.105.62.129", "us-east-2", ["24.105.40.0/21", "24.105.62.0/24", "64.224.0.0/21"], ["us-central", "us-south", "northamerica-south"], []),
-        new("us-east", "USA East", "GUE4", null, "us-east-1", [], ["us-east", "northamerica-northeast"], []),
-        new("brazil", "Brazil", "GBR1", "54.207.107.12", "sa-east-1", [], ["southamerica-"], ["sa-east-1"]),
-        new("europe", "Europe", "AMS1 · GEN1 · GEW", "185.60.114.159", "eu-central-1", ["185.60.112.0/22", "5.42.168.0/21", "5.42.184.0/21", "64.224.26.0/23"], ["europe-"], []),
-        new("middle-east", "Middle East", "GMEC2 · GMEC1 · MES1", "34.1.32.1", "me-central-1", [], ["me-"], ["me-south-1", "me-central-1", "il-central-1"]),
-        new("korea", "South Korea", "ICN1 · GAN3", "211.234.110.1", "ap-northeast-2", ["211.234.110.0/24", "121.254.0.0/16", "117.52.0.0/16", "202.9.66.0/23", "34.64.0.0/16"], ["asia-northeast3"], []),
-        new("taiwan", "Taiwan", "TPE1 · GAE1", "5.42.160.129", "ap-east-1", ["5.42.160.0/21"], ["asia-east"], []),
-        new("japan", "Japan", "GTK1", null, "ap-northeast-1", [], ["asia-northeast1", "asia-northeast2"], []),
-        new("singapore", "Singapore", "GSG1", null, "ap-southeast-1", [], ["asia-southeast", "asia-south"], []),
-        new("australia", "Australia", "SYD2 · GAS1", null, "ap-southeast-2", ["158.115.196.0/23", "37.244.42.0/24"], ["australia-"], []),
+        new("ams1", "Netherlands", "AMS1", "137.221.78.60", "eu-central-1", ["64.224.26.0/23"], null),
+        new("gen1", "Finland", "GEN1", "34.88.0.1", "eu-north-1", [], "europe-north1"),
+        new("gmec2", "Saudi Arabia", "GMEC2", "34.166.0.84", "34.1.32.1", [], "me-central2"),   // fallback: Google Doha, same network path as Dammam
+        new("gsg1", "Singapore", "GSG1", "34.1.128.4", "ap-southeast-1", [], "asia-southeast1"),
+        new("gtk1", "Japan", "GTK1", "34.84.0.0", "ap-northeast-1", [], "asia-northeast1"),
+        new("tpe1", "Taiwan", "TPE1", "34.80.0.0", "ap-east-1", ["5.42.160.0/22", "5.42.164.0/22"], null),
+        new("syd2", "Australia", "SYD2", "34.40.128.34", "ap-southeast-2", ["158.115.196.0/23"], null),
+        new("ord1", "USA Central", "ORD1", "8.34.210.23", "us-east-2", ["64.224.0.0/21", "24.105.40.0/21"], null),
+        new("gue4", "USA East", "GUE4", "8.228.65.52", "us-east-1", [], "us-east4"),
+        new("las1", "USA Southwest", "LAS1", "34.16.128.42", "us-west-1", ["64.224.24.0/23"], null),
+        new("gbr1", "Brazil", "GBR1", "34.39.128.0", "sa-east-1", [], "southamerica-east1"),
     ];
 
     public static async Task<List<Server>> Overwatch()
     {
         var gcp = CloudRanges.Gcp(await Cached("https://www.gstatic.com/ipranges/cloud.json", "gcp.json", TimeSpan.FromDays(1)));
-        var aws = CloudRanges.Aws(await Cached("https://ip-ranges.amazonaws.com/ip-ranges.json", "aws.json", TimeSpan.FromDays(1)));
-        return OwRegions.Select(r => new Server
+        return OwDcs.Select(d => new Server
         {
-            Id = r.Id, Name = r.Name, Place = r.Codes, PingHost = r.Ping,
-            PingApprox = $"tcp://dynamodb.{r.Approx}.amazonaws.com:443",
-            Ranges = r.Blizzard
-                .Concat(gcp.Where(kv => kv.Key != "global" && r.Gcp.Any(p => kv.Key.StartsWith(p, StringComparison.Ordinal))).SelectMany(kv => kv.Value))
-                .Concat(r.Aws.SelectMany(s => aws.TryGetValue(s, out var l) ? l : []))
-                .Distinct().ToList(),
+            Id = d.Code, Name = d.Name, Place = d.Country, PingHost = d.Ping,
+            PingApprox = d.Approx.Contains('.') ? d.Approx : $"tcp://dynamodb.{d.Approx}.amazonaws.com:443",
+            Ranges = d.Blizzard.Concat(d.Gcp != null && gcp.TryGetValue(d.Gcp, out var l) ? l : []).Distinct().ToList(),
         }).ToList();
     }
-
-    /// <summary>Google Cloud regions no Overwatch region covers (for the self-test: new ones may need a home).</summary>
-    public static List<string> OwUncoveredGcp(IEnumerable<string> scopes) =>
-        scopes.Where(s => s != "global" && !OwRegions.Any(r => r.Gcp.Any(p => s.StartsWith(p, StringComparison.Ordinal)))).ToList();
 
     // ---------- Your own list ----------
 

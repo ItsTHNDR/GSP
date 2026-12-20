@@ -83,7 +83,7 @@ public static class Firewall
         var policy = Policy();
         var chunks = ranges.Chunk(Chunk).ToList();
         for (int i = 0; i < chunks.Count; i++)
-            foreach (var (dir, word) in new[] { (2, "out"), (1, "in") })
+            foreach (var (dir, word) in g.Kind == NetKind.Overwatch ? new[] { (2, "out") } : new[] { (2, "out"), (1, "in") })   // Overwatch: outgoing only, like dropship
             {
                 dynamic r = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule")!)!;
                 r.Name = $"GSP - {g.Name} - block {i + 1} ({word})";
