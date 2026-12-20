@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>GSP</AssemblyName>
+    <RootNamespace>GSP</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>GSP</Product>
+    <Description>Game Server Picker</Description>
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
+    <DefineConstants Condition="Exists('$(MSBuildProjectDirectory)\Tests\SelfTest.cs')">$(DefineConstants);SELFTEST</DefineConstants>
+  </PropertyGroup>
+
+  <!-- One exe with everything inside (the .NET runtime too), nothing to install -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" Condition="Exists('app.ico')" />
+  </ItemGroup>
+
+</Project>
