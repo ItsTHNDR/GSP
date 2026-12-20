@@ -56,6 +56,8 @@ public sealed class GameEntry
 public sealed class AppSettings
 {
     public bool AcceptedDisclaimer { get; set; }
+    /// <summary>Remove every block when GSP closes (not when it closes to update or restart as admin).</summary>
+    public bool UnblockOnClose { get; set; }
     public List<GameEntry> Games { get; set; } = [];
     public string? LastGame { get; set; }
 

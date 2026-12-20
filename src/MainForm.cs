@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     readonly FlatButton apply = new() { Text = "Play on selected", Glyph = Theme.GlyphLock, Primary = true };
     readonly FlatButton emptyAdd = new() { Text = "Add Game", Glyph = Theme.GlyphAdd, Primary = true };
     readonly FlatButton update = new() { Glyph = Theme.GlyphDownload };
+    readonly FlatButton settings = new() { Glyph = Theme.GlyphSettings };
     readonly ToolTip tips = new();
     ReleaseInfo? newRelease;
     bool updating;
@@ -47,8 +48,10 @@ public sealed class MainForm : Form
         MinimumSize = new Size(this.S(860), this.S(560));
         ClientSize = new Size(this.S(1120), this.S(720));
 
-        foreach (var b in new[] { add, find, unblockAll, update }) b.Surface = Theme.Sidebar;
-        Controls.AddRange([games, list, add, find, unblockAll, refresh, best, none, edit, remove, unblock, apply, emptyAdd, update]);
+        foreach (var b in new[] { add, find, unblockAll, update, settings }) b.Surface = Theme.Sidebar;
+        Controls.AddRange([games, list, add, find, unblockAll, refresh, best, none, edit, remove, unblock, apply, emptyAdd, update, settings]);
+        tips.SetToolTip(settings, "Settings");
+        settings.Click += (_, _) => { using var d = new SettingsDialog(); d.ShowDialog(this); };
         tips.SetToolTip(update, "Check for updates");
         update.Click += (_, _) => _ = CheckUpdate(manual: true);
         if (Program.StartNote != null) SetStatus(Program.StartNote, Program.StartNote.StartsWith("Updated") ? Theme.Good : Theme.Warning);
@@ -74,6 +77,27 @@ public sealed class MainForm : Form
     }
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.TitleBar(Handle); }
+
+    /// <summary>"Unblock when GSP closes": undo every block, unless we're only closing to update or restart as admin.</summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel || Program.Restarting || Program.Shooting || !Cfg.UnblockOnClose || !Cfg.Games.Any(g => g.Locked)) return;
+        if (!Blocker.IsAdmin)
+        {
+            if (e.CloseReason == CloseReason.UserClosing &&
+                MessageDialog.Show(this, "Blocks stay on", "GSP isn't running as admin, so it can't unblock your games. Open it as admin, or hit Unblock everything.", null, "Close anyway", "Stay open") == 1)
+                e.Cancel = true;
+            return;
+        }
+        try { Blocker.UnblockEverything(); }
+        catch (Exception ex)
+        {
+            if (e.CloseReason == CloseReason.UserClosing &&
+                MessageDialog.Show(this, "Couldn't unblock", ex.Message, null, "Close anyway", "Stay open") == 1)
+                e.Cancel = true;
+        }
+    }
 
     protected override void OnShown(EventArgs e)
     {
@@ -118,6 +142,7 @@ public sealed class MainForm : Form
             var file = await Updater.DownloadAsync(rel, progress);
             SetStatus("Installing update…");
             Updater.Install(file);
+            Program.Restarting = true;
             Application.Exit();
         }
         catch (Exception ex)
@@ -140,8 +165,9 @@ public sealed class MainForm : Form
         find.SetBounds(p, unblockAll.Top - this.S(8) - bh, bw, bh);
         add.SetBounds(p, find.Top - this.S(8) - bh, bw, bh);
         games.SetBounds(0, this.S(84), side, add.Top - this.S(12) - this.S(84));
-        int ub = this.S(30);
-        update.SetBounds(side - p - ub, this.S(27), ub, ub);
+        int ub = this.S(28);
+        update.SetBounds(side - p - ub, this.S(28), ub, ub);
+        settings.SetBounds(update.Left - this.S(4) - ub, this.S(28), ub, ub);
 
         int x = side + this.S(28), right = ClientSize.Width - this.S(28);
         remove.SetBounds(right - bh, this.S(26), bh, bh);

@@ -51,6 +51,7 @@ public static class Theme
     public const string GlyphLock = "\uE72E";
     public const string GlyphFolder = "\uE838";
     public const string GlyphDownload = "\uE896";
+    public const string GlyphSettings = "\uE713";
 
     static string Pick(params string[] names)
     {

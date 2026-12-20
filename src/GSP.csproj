@@ -9,7 +9,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>GSP</AssemblyName>
     <RootNamespace>GSP</RootNamespace>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Product>GSP</Product>
     <Description>Game Server Picker</Description>
     <NoWarn>$(NoWarn);WFO1000</NoWarn>

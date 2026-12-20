@@ -264,3 +264,72 @@ public sealed class CustomServersDialog : DarkDialog
             Theme.Body, new Rectangle(p, this.S(58), w, this.S(46)), Theme.TextSecondary, Wrap);
     }
 }
+
+/// <summary>GSP's settings: switches you flip on or off.</summary>
+public sealed class SettingsDialog : DarkDialog
+{
+    sealed record Option(string Title, string Desc, Func<bool> Get, Action<bool> Set);
+    readonly Option[] options;
+    readonly int rowTop, rowH;
+
+    public SettingsDialog()
+    {
+        var cfg = AppSettings.Current;
+        options =
+        [
+            new("Unblock when GSP closes", "Every game goes back to normal when you close GSP.",
+                () => cfg.UnblockOnClose, v => cfg.UnblockOnClose = v),
+        ];
+        int p = this.S(24);
+        rowTop = this.S(70);
+        rowH = this.S(64);
+        ClientSize = new Size(this.S(480), rowTop + options.Length * (rowH + this.S(8)) + this.S(16) + this.S(38) + p);
+        var done = new FlatButton { Text = "Done", Primary = true };
+        done.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
+        ButtonsRow(p, done);
+    }
+
+    Rectangle Row(int i) => new(this.S(24), rowTop + i * (rowH + this.S(8)), ClientSize.Width - this.S(48), rowH);
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        for (int i = 0; i < options.Length; i++)
+            if (Row(i).Contains(e.Location))
+            {
+                options[i].Set(!options[i].Get());
+                try { AppSettings.Current.Save(); } catch { }
+                Invalidate();
+            }
+        base.OnMouseDown(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        Cursor = Enumerable.Range(0, options.Length).Any(i => Row(i).Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+        base.OnMouseMove(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int p = this.S(24), w = ClientSize.Width - p * 2;
+        Theme.Text(g, "Settings", Theme.Title, Theme.TextPrimary, new Rectangle(p, this.S(20), w, this.S(34)));
+        Theme.Text(g, "GSP " + Updater.CurrentText, Theme.Small, Theme.TextMuted, new Rectangle(p, this.S(24), w, this.S(28)), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        for (int i = 0; i < options.Length; i++)
+        {
+            var r = Row(i);
+            Theme.FillRound(g, Theme.Card, r, this.S(10));
+            int sw = this.S(40), sh = this.S(22);
+            var track = new Rectangle(r.Right - this.S(14) - sw, r.Y + (r.Height - sh) / 2, sw, sh);
+            bool on = options[i].Get();
+            Theme.FillRound(g, on ? Theme.Accent : Theme.ButtonHover, track, sh / 2f);
+            int k = sh - this.S(6);
+            using (var b = new SolidBrush(Color.White))
+                g.FillEllipse(b, on ? track.Right - k - this.S(3) : track.X + this.S(3), track.Y + this.S(3), k, k);
+            int tw = track.X - r.X - this.S(28);
+            Theme.Text(g, options[i].Title, Theme.Name, Theme.TextPrimary, new Rectangle(r.X + this.S(14), r.Y + this.S(10), tw, this.S(22)));
+            Theme.Text(g, options[i].Desc, Theme.Small, Theme.TextSecondary, new Rectangle(r.X + this.S(14), r.Y + this.S(33), tw, this.S(20)));
+        }
+    }
+}

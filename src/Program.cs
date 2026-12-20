@@ -49,6 +49,9 @@ static class Program
     /// <summary>Shown in the status line when the window opens (after an update).</summary>
     public static string? StartNote;
 
+    /// <summary>Closing only to update or relaunch as admin: keep the blocks.</summary>
+    public static bool Restarting;
+
     /// <summary>--update-now: check, download and swap without the window (testing).</summary>
     static int UpdateNow()
     {
@@ -67,6 +70,7 @@ static class Program
         try
         {
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" })?.Dispose();
+            Restarting = true;
             Application.Exit();
         }
         catch { }
