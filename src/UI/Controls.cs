@@ -29,6 +29,8 @@ public sealed class FlatButton : PaintedControl
     public bool Primary { get; init; }
     public bool Danger { get; init; }
     public string? Glyph { get; set; }
+    /// <summary>Small accent dot in the corner (update out).</summary>
+    public bool Dot { get; set; }
     public Color Surface { get => Bg; set { Bg = value; BackColor = value; } }
     bool hover, down;
 
@@ -64,6 +66,13 @@ public sealed class FlatButton : PaintedControl
             fg = !Enabled ? Theme.TextMuted : Danger ? Theme.Critical : Theme.TextPrimary;
         }
         Theme.FillRound(g, bg, new RectangleF(0, 0, Width - 1, Height - 1), this.S(9));
+        if (Dot)
+        {
+            float d = this.S(8);
+            var dr = new RectangleF(Width - d - this.S(3), this.S(3), d, d);
+            using (var ring = new SolidBrush(bg)) g.FillEllipse(ring, RectangleF.Inflate(dr, this.S(2), this.S(2)));
+            using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, dr);
+        }
         if (Glyph == null) { Theme.Text(g, Text, Font, fg, ClientRectangle, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
         if (string.IsNullOrEmpty(Text)) { Theme.Glyph(g, Glyph, fg, ClientRectangle); return; }
         int textW = TextRenderer.MeasureText(Text, Font).Width;

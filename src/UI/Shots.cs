@@ -12,6 +12,7 @@ static class Shots
             "disclaimer" => new MessageDialog("Before you start", Program.Disclaimer, null, "Exit", "I understand"),
             "unknown" => new UnknownGameDialog(Environment.ProcessPath!),
             "custom" => new CustomServersDialog(new GameEntry()),
+            "update" => new MessageDialog("Update Available!", "GSP v0.1.1 is out. You have v0.1.0.", null, "Later", "Update now"),
             _ => new MainForm(),
         };
         form.StartPosition = FormStartPosition.Manual;

@@ -17,6 +17,10 @@ public sealed class MainForm : Form
     readonly FlatButton unblock = new() { Text = "Unblock", Glyph = Theme.GlyphUnlock };
     readonly FlatButton apply = new() { Text = "Play on selected", Glyph = Theme.GlyphLock, Primary = true };
     readonly FlatButton emptyAdd = new() { Text = "Add Game", Glyph = Theme.GlyphAdd, Primary = true };
+    readonly FlatButton update = new() { Glyph = Theme.GlyphDownload };
+    readonly ToolTip tips = new();
+    ReleaseInfo? newRelease;
+    bool updating;
 
     GameEntry? game;
     List<Server> servers = [];
@@ -43,8 +47,11 @@ public sealed class MainForm : Form
         MinimumSize = new Size(this.S(860), this.S(560));
         ClientSize = new Size(this.S(1120), this.S(720));
 
-        foreach (var b in new[] { add, find, unblockAll }) b.Surface = Theme.Sidebar;
-        Controls.AddRange([games, list, add, find, unblockAll, refresh, best, none, edit, remove, unblock, apply, emptyAdd]);
+        foreach (var b in new[] { add, find, unblockAll, update }) b.Surface = Theme.Sidebar;
+        Controls.AddRange([games, list, add, find, unblockAll, refresh, best, none, edit, remove, unblock, apply, emptyAdd, update]);
+        tips.SetToolTip(update, "Check for updates");
+        update.Click += (_, _) => _ = CheckUpdate(manual: true);
+        if (Program.StartNote != null) SetStatus(Program.StartNote, Program.StartNote.StartsWith("Updated") ? Theme.Good : Theme.Warning);
 
         games.Games = Cfg.Games;
         games.SelectedChanged += () => Select(games.Selected);
@@ -68,6 +75,60 @@ public sealed class MainForm : Form
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.TitleBar(Handle); }
 
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!Program.Shooting) _ = CheckUpdate(manual: false);   // every launch
+    }
+
+    // ---------------- Updates ----------------
+
+    async Task CheckUpdate(bool manual)
+    {
+        if (updating) return;
+        if (newRelease == null)
+        {
+            try { newRelease = await Updater.CheckAsync(); }
+            catch (Exception ex)
+            {
+                if (manual) MessageDialog.Show(this, "Couldn't check", ex.Message, null, "OK");
+                return;
+            }
+        }
+        update.Dot = newRelease != null;
+        update.Invalidate();
+        tips.SetToolTip(update, newRelease != null ? $"Update to v{newRelease.Version.ToString(3)}" : "Check for updates");
+        if (newRelease == null)
+        {
+            if (manual) MessageDialog.Show(this, "You're up to date", $"GSP {Updater.CurrentText} is the latest.", null, "OK");
+            return;
+        }
+        var to = "v" + newRelease.Version.ToString(3);
+        if (MessageDialog.Show(this, "Update Available!", $"GSP {to} is out. You have {Updater.CurrentText}.", null, "Later", "Update now") == 1)
+            await InstallUpdate(newRelease);
+    }
+
+    async Task InstallUpdate(ReleaseInfo rel)
+    {
+        updating = true;
+        update.Enabled = false;
+        try
+        {
+            var progress = new Progress<int>(p => SetStatus($"Downloading update… {p}%"));
+            var file = await Updater.DownloadAsync(rel, progress);
+            SetStatus("Installing update…");
+            Updater.Install(file);
+            Application.Exit();
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Update failed", Theme.Critical);
+            MessageDialog.Show(this, "Update failed", ex.Message, null, "OK");
+            updating = false;
+            update.Enabled = true;
+        }
+    }
+
     // ---------------- Layout + paint ----------------
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -79,6 +140,8 @@ public sealed class MainForm : Form
         find.SetBounds(p, unblockAll.Top - this.S(8) - bh, bw, bh);
         add.SetBounds(p, find.Top - this.S(8) - bh, bw, bh);
         games.SetBounds(0, this.S(84), side, add.Top - this.S(12) - this.S(84));
+        int ub = this.S(30);
+        update.SetBounds(side - p - ub, this.S(27), ub, ub);
 
         int x = side + this.S(28), right = ClientSize.Width - this.S(28);
         remove.SetBounds(right - bh, this.S(26), bh, bh);

@@ -18,11 +18,17 @@ static class Program
         if (args.Length >= 2 && args[0] == "--screenshot") { Shooting = true; return Shots.Take(args[1], args.Length > 2 ? args[2] : "main"); }
 
         // Firewall and hosts changes need admin: ask once at start
+        if (args.Contains("--update-now")) return UpdateNow();
+
+        if (args.Contains("--updated")) StartNote = $"Updated to {Updater.CurrentText}";
+        if (args.Contains("--update-failed")) StartNote = "Update failed, still on " + Updater.CurrentText;
+
         if (!Blocker.IsAdmin && !args.Contains("--elevated"))
         {
             try
             {
-                Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--elevated") { UseShellExecute = true, Verb = "runas" })?.Dispose();
+                var pass = string.Join(" ", args.Where(a => a is "--updated" or "--update-failed").Append("--elevated"));
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath!, pass) { UseShellExecute = true, Verb = "runas" })?.Dispose();
                 return 0;
             }
             catch { /* said no: run without admin, Apply will ask again */ }
@@ -37,6 +43,18 @@ static class Program
 
         Blocker.SyncState();
         Application.Run(new MainForm());
+        return 0;
+    }
+
+    /// <summary>Shown in the status line when the window opens (after an update).</summary>
+    public static string? StartNote;
+
+    /// <summary>--update-now: check, download and swap without the window (testing).</summary>
+    static int UpdateNow()
+    {
+        var rel = Updater.CheckAsync().GetAwaiter().GetResult();
+        if (rel == null) return 1;
+        Updater.Install(Updater.DownloadAsync(rel).GetAwaiter().GetResult());
         return 0;
     }
 
