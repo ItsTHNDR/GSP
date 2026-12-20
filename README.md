@@ -17,4 +17,4 @@ Game Server Picker. Pick your server in games that don't let you.
 - Tick the servers you want, hit **Play on selected**. Restart the game if it's open.
 - **Unblock** puts a game back to normal. **Unblock everything** removes all of GSP's rules.
 
-Needs admin. One exe, nothing to install.
+Needs admin.
