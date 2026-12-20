@@ -92,10 +92,13 @@ public static class Sources
             string[] hosts = [$"gamelift.{r.Region}.amazonaws.com", $"gamelift-ping.{r.Region}.api.aws"];
             var ips = new List<string>();
             foreach (var h in hosts) ips.AddRange(await Resolve(h));
+            // The ping beacon echoes UDP on port 7770 (what the game itself pings); it ignores normal pings.
+            // Use its real IP: while blocked, DNS answers 0.0.0.0 from our hosts lines.
+            var beacon = (await Resolve(hosts[1])).FirstOrDefault(a => !a.Contains(':')) ?? hosts[1];
             return new Server
             {
                 Id = r.Region, Name = r.Name, Place = $"{r.Place} · {r.Region}",
-                PingHost = hosts[0], Hosts = [.. hosts], Ranges = ips.Distinct().ToList(),
+                PingHost = $"udp://{beacon}:7770", Hosts = [.. hosts], Ranges = ips.Distinct().ToList(),
             };
         });
         return [.. await Task.WhenAll(tasks)];

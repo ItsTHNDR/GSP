@@ -233,6 +233,7 @@ public static class Pinger
     {
         if (string.IsNullOrEmpty(host)) return -1;
         if (host.StartsWith("tcp://")) return await TcpPing(host[6..]);
+        if (host.StartsWith("udp://")) return await UdpPing(host[6..]);
         IPAddress? ip;
         if (!IPAddress.TryParse(host, out ip))
         {
@@ -258,18 +259,49 @@ public static class Pinger
         return best == int.MaxValue ? -1 : Math.Max(best, 1);
     }
 
+    static async Task<(IPAddress? Ip, int Port)> Target(string hostPort)
+    {
+        int colon = hostPort.LastIndexOf(':');
+        if (colon < 0 || !int.TryParse(hostPort[(colon + 1)..], out var port)) return (null, 0);
+        var host = hostPort[..colon];
+        if (IPAddress.TryParse(host, out var direct)) return (direct, port);
+        try
+        {
+            var all = await Dns.GetHostAddressesAsync(host);
+            var ip = all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
+            return (ip == null || ip.Equals(IPAddress.Any) ? null : ip, port);
+        }
+        catch { return (null, 0); }
+    }
+
+    /// <summary>Round trip of a UDP echo (GameLift ping beacons echo on port 7770), best of 3.</summary>
+    static async Task<int> UdpPing(string hostPort)
+    {
+        var (ip, port) = await Target(hostPort);
+        if (ip == null) return -1;
+        int best = int.MaxValue;
+        using var udp = new UdpClient(ip.AddressFamily);
+        try { udp.Connect(ip, port); } catch { return -1; }
+        for (int i = 0; i < 3; i++)
+        {
+            var payload = System.Text.Encoding.ASCII.GetBytes("gsp-ping-" + i);
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                await udp.SendAsync(payload);
+                using var cts = new CancellationTokenSource(1500);
+                await udp.ReceiveAsync(cts.Token);
+                best = Math.Min(best, (int)sw.ElapsedMilliseconds);
+            }
+            catch { }
+        }
+        return best == int.MaxValue ? -1 : Math.Max(best, 1);
+    }
+
     /// <summary>Time of a TCP handshake (one round trip), best of 3. For hosts that drop ICMP pings.</summary>
     static async Task<int> TcpPing(string hostPort)
     {
-        int colon = hostPort.LastIndexOf(':');
-        if (colon < 0 || !int.TryParse(hostPort[(colon + 1)..], out var port)) return -1;
-        IPAddress? ip;
-        try
-        {
-            var all = await Dns.GetHostAddressesAsync(hostPort[..colon]);
-            ip = all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
-        }
-        catch { return -1; }
+        var (ip, port) = await Target(hostPort);
         if (ip == null) return -1;
         int best = int.MaxValue;
         for (int i = 0; i < 3; i++)
