@@ -216,7 +216,13 @@ public static class Pinger
         var tasks = servers.Select(async s =>
         {
             await gate.WaitAsync(ct);
-            try { s.Ping = await PingOne(s.PingHost); }
+            try
+            {
+                s.Approx = false;
+                int ms = await PingOne(s.PingHost);
+                if (ms < 0 && s.PingApprox != null) { ms = await PingOne(s.PingApprox); s.Approx = ms > 0; }
+                s.Ping = ms;
+            }
             finally { gate.Release(); }
             if (!ct.IsCancellationRequested) done(s);
         });
@@ -226,6 +232,7 @@ public static class Pinger
     public static async Task<int> PingOne(string? host)
     {
         if (string.IsNullOrEmpty(host)) return -1;
+        if (host.StartsWith("tcp://")) return await TcpPing(host[6..]);
         IPAddress? ip;
         if (!IPAddress.TryParse(host, out ip))
         {
@@ -245,6 +252,35 @@ public static class Pinger
             {
                 var r = await p.SendPingAsync(ip, 1200);
                 if (r.Status == IPStatus.Success) best = Math.Min(best, (int)r.RoundtripTime);
+            }
+            catch { }
+        }
+        return best == int.MaxValue ? -1 : Math.Max(best, 1);
+    }
+
+    /// <summary>Time of a TCP handshake (one round trip), best of 3. For hosts that drop ICMP pings.</summary>
+    static async Task<int> TcpPing(string hostPort)
+    {
+        int colon = hostPort.LastIndexOf(':');
+        if (colon < 0 || !int.TryParse(hostPort[(colon + 1)..], out var port)) return -1;
+        IPAddress? ip;
+        try
+        {
+            var all = await Dns.GetHostAddressesAsync(hostPort[..colon]);
+            ip = all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
+        }
+        catch { return -1; }
+        if (ip == null) return -1;
+        int best = int.MaxValue;
+        for (int i = 0; i < 3; i++)
+        {
+            using var sock = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            using var cts = new CancellationTokenSource(1500);
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                await sock.ConnectAsync(ip, port, cts.Token);
+                best = Math.Min(best, (int)sw.ElapsedMilliseconds);
             }
             catch { }
         }

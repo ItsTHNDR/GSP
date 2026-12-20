@@ -14,6 +14,9 @@ public sealed class Server
     public string Place { get; init; } = "";
     /// <summary>IP or host name we ping. Null = no known ping target.</summary>
     public string? PingHost { get; init; }
+    /// <summary>Used when PingHost doesn't answer: a nearby host (tcp://host:port pings by TCP connect). Shown with a ~.</summary>
+    public string? PingApprox { get; init; }
+    [JsonIgnore] public bool Approx { get; set; }
     /// <summary>Firewall remote addresses: IPs, CIDRs or a-b ranges.</summary>
     public List<string> Ranges { get; init; } = [];
     /// <summary>Host names sent nowhere in the hosts file while blocked.</summary>

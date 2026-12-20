@@ -303,7 +303,7 @@ public sealed class ServerList : ScrollList
                 Theme.Pill(g, allowed ? "Allowed" : "Blocked", allowed ? Theme.Good : Theme.Critical,
                     Theme.Mix(Theme.Window, allowed ? Theme.Good : Theme.Critical, 0.16f), Width - pad - pingW - statusW, y + (RowH - this.S(22)) / 2, this);
             }
-            Theme.Text(g, Theme.PingText(s.Ping), Theme.Name, Theme.PingColor(s.Ping),
+            Theme.Text(g, (s.Approx && s.Ping > 0 ? "~" : "") + Theme.PingText(s.Ping), Theme.Name, Theme.PingColor(s.Ping),
                 new Rectangle(Width - pad - pingW, y, pingW - this.S(6), RowH), TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             if (i < Servers.Count - 1)
                 using (var p = new Pen(Theme.Divider)) g.DrawLine(p, pad, y + RowH - 1, row.Right - pad, y + RowH - 1);
