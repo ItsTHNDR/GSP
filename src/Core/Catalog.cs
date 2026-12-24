@@ -1,23 +1,23 @@
 namespace GSP;
 
 /// <summary>A game GSP knows. Exes = file names that mean this game. Main = where the real game exe sits, relative to a launcher.</summary>
-public sealed record KnownGame(string Id, string Name, string[] Exes, NetKind Kind, int AppId, bool Experimental, string[] Main, string Network);
+public sealed record KnownGame(string Id, string Name, string[] Exes, NetKind Kind, int AppId, string[] Main, string Network);
 
 public static class Catalog
 {
     public static readonly KnownGame[] All =
     [
-        new("deadlock", "Deadlock", ["deadlock.exe", "project8.exe"], NetKind.SteamRelays, 1422450, false,
+        new("deadlock", "Deadlock", ["deadlock.exe", "project8.exe"], NetKind.SteamRelays, 1422450,
             [@"game\bin\win64\deadlock.exe"], "Valve relays"),
-        new("cs2", "Counter-Strike 2", ["cs2.exe"], NetKind.SteamRelays, 730, false,
+        new("cs2", "Counter-Strike 2", ["cs2.exe"], NetKind.SteamRelays, 730,
             [@"game\bin\win64\cs2.exe"], "Valve relays"),
-        new("dota2", "Dota 2", ["dota2.exe"], NetKind.SteamRelays, 570, false,
+        new("dota2", "Dota 2", ["dota2.exe"], NetKind.SteamRelays, 570,
             [@"game\bin\win64\dota2.exe"], "Valve relays"),
-        new("tf2", "Team Fortress 2", ["tf_win64.exe", "tf.exe"], NetKind.SteamRelays, 440, false,
+        new("tf2", "Team Fortress 2", ["tf_win64.exe", "tf.exe"], NetKind.SteamRelays, 440,
             ["tf_win64.exe"], "Valve relays"),
-        new("overwatch", "Overwatch", ["Overwatch.exe", "Overwatch Launcher.exe"], NetKind.Overwatch, 2357570, true,
+        new("overwatch", "Overwatch", ["Overwatch.exe", "Overwatch Launcher.exe"], NetKind.Overwatch, 2357570,
             ["Overwatch.exe", @"_retail_\Overwatch.exe"], "Blizzard + cloud"),
-        new("dbd", "Dead by Daylight", ["DeadByDaylight-Win64-Shipping.exe", "DeadByDaylight.exe"], NetKind.GameLift, 381210, true,
+        new("dbd", "Dead by Daylight", ["DeadByDaylight-Win64-Shipping.exe", "DeadByDaylight.exe"], NetKind.GameLift, 381210,
             [@"DeadByDaylight\Binaries\Win64\DeadByDaylight-Win64-Shipping.exe"], "AWS GameLift"),
     ];
 

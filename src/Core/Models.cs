@@ -50,7 +50,8 @@ public sealed class GameEntry
 
     [JsonIgnore] public bool Locked => Allowed.Count > 0;
     [JsonIgnore] public KnownGame? Known => Catalog.ById(CatalogId);
-    [JsonIgnore] public bool Experimental => Known?.Experimental ?? Kind != NetKind.SteamRelays;
+    /// <summary>Not a game GSP knows, and not on Valve relays: nobody tested it.</summary>
+    [JsonIgnore] public bool Experimental => Known == null && Kind != NetKind.SteamRelays;
 }
 
 public sealed class AppSettings

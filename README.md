@@ -8,8 +8,8 @@ Game Server Picker. Pick your server in games that don't let you.
 
 ## Games
 - **Deadlock**, **Counter-Strike 2**, **Dota 2**, **Team Fortress 2**: Valve relays, list comes from Steam.
-- **Overwatch**: Blizzard + cloud ranges. Experimental.
-- **Dead by Daylight**: AWS GameLift regions. Experimental.
+- **Overwatch**: Blizzard + cloud ranges. Blizzard can change servers, so open an issue if one is missing.
+- **Dead by Daylight**: AWS GameLift regions. GSP picks where you queue, so joining a friend's lobby can still put you in their region.
 - **Any other game**: Add Game, then pick Valve relays, AWS GameLift or your own list.
 
 ## How to use
