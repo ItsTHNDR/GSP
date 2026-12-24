@@ -3,118 +3,149 @@ using System.Drawing.Imaging;
 
 namespace GSP;
 
-/// <summary>GSP logo: a pixel-art server rack (navy cabinet, four drive bays, cyan lights), drawn on a 32x32 grid.</summary>
+/// <summary>GSP logo: a server with one bay picked, white on a rounded navy tile (same style as Encore and LightningTune).</summary>
 public static class Logo
 {
-    const int N = 32;
-    static Bitmap? grid;
-
     static Color C(string hex) => ColorTranslator.FromHtml(hex);
 
-    /// <summary>The 32x32 pixel art itself.</summary>
-    static Bitmap Grid()
-    {
-        if (grid != null) return grid;
-        var px = new Color?[N, N];
-        void Set(int x, int y, Color c) { if (x >= 0 && y >= 0 && x < N && y < N) px[x, y] = c; }
-        void Rect(int x0, int y0, int x1, int y1, Color c) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) Set(x, y, c); }
+    static readonly Color TileTop = C("#4C66A2"), TileBottom = C("#1E2B4B"), Picked = C("#25345A");
+    static Bitmap? last;
 
-        Color top = C("#5C79B8"), topLit = C("#7896D6"), side = C("#25345A"), sideDark = C("#1E2B4B"),
-              frame = C("#3A5288"), frameLit = C("#4C66A2"), frameDark = C("#2E4373"), inside = C("#0E1119"),
-              unitDark = C("#2F333B"), unitDarkLit = C("#40454F"), unitLight = C("#6A707C"), unitLightLit = C("#8A909C"),
-              vent = C("#14161B"), led = C("#3FE6FF"), ledGlow = C("#1F8FA8");
+    /// <summary>White with a bit of the picked navy in it.</summary>
+    static Color Tint(double a) => Color.FromArgb((int)(255 + (Picked.R - 255) * a), (int)(255 + (Picked.G - 255) * a), (int)(255 + (Picked.B - 255) * a));
 
-        int fx0 = 5, fx1 = 21, fy0 = 8, fy1 = 30, depth = 5;
-
-        // Top: rows climb up and right
-        for (int j = 1; j <= depth; j++) Rect(fx0 + j, fy0 - j, fx1 + j, fy0 - j, j == 1 ? topLit : top);
-        // Side: columns climb as they go right
-        for (int i = 1; i <= depth; i++) Rect(fx1 + i, fy0 - i + 1, fx1 + i, fy1 - i, i == depth ? sideDark : side);
-
-        // Front frame + recess
-        Rect(fx0, fy0, fx1, fy1, frame);
-        Rect(fx0, fy0, fx1, fy0, frameLit);
-        Rect(fx0, fy0, fx0, fy1, frameLit);
-        Rect(fx0, fy1, fx1, fy1, frameDark);
-        Rect(fx0 + 2, fy0 + 2, fx1 - 2, fy1 - 2, inside);
-
-        // Four drive bays, dark / light / dark / light
-        int[] bays = [fy0 + 3, fy0 + 8, fy0 + 13, fy0 + 18];
-        for (int b = 0; b < bays.Length; b++)
-        {
-            int y = bays[b];
-            bool light = b % 2 == 1;
-            Color body = light ? unitLight : unitDark, lit = light ? unitLightLit : unitDarkLit;
-            Rect(fx0 + 3, y, fx1 - 3, y + 3, body);
-            Rect(fx0 + 3, y, fx1 - 3, y, lit);                       // top edge highlight
-            Rect(fx0 + 3, y + 1, fx0 + 3, y + 3, vent);              // handle
-            for (int vx = fx0 + 6; vx <= fx1 - 6; vx += 2)          // vent grid: two rows of square holes
-            {
-                Set(vx, y + 1, vent);
-                Set(vx, y + 2, vent);
-            }
-            Set(fx1 - 4, y + 1, led);
-            Set(fx1 - 4, y + 2, ledGlow);
-        }
-
-        // Outline everything in a dark ink
-        var ink = C("#0B1020");
-        var outline = new List<(int, int)>();
-        for (int y = 0; y < N; y++)
-            for (int x = 0; x < N; x++)
-            {
-                if (px[x, y] != null) continue;
-                bool near = (x > 0 && px[x - 1, y] != null) || (x < N - 1 && px[x + 1, y] != null) ||
-                            (y > 0 && px[x, y - 1] != null) || (y < N - 1 && px[x, y + 1] != null);
-                if (near) outline.Add((x, y));
-            }
-        foreach (var (x, y) in outline) px[x, y] = ink;
-
-        var bmp = new Bitmap(N, N, PixelFormat.Format32bppArgb);
-        for (int y = 0; y < N; y++)
-            for (int x = 0; x < N; x++)
-                bmp.SetPixel(x, y, px[x, y] ?? Color.Transparent);
-        return grid = bmp;
-    }
-
-    /// <summary>Crisp at multiples of 32 (nearest neighbor); other sizes are scaled down from a bigger crisp copy.</summary>
     public static void Draw(Graphics g, RectangleF r)
     {
         int size = (int)Math.Round(Math.Min(r.Width, r.Height));
-        using var bmp = Render(size);
-        var state = g.Save();
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.DrawImage(bmp, new RectangleF(r.X, r.Y, size, size));
-        g.Restore(state);
+        if (last?.Width != size) { last?.Dispose(); last = Render(size); }
+        g.DrawImage(last, new Rectangle((int)Math.Round(r.X), (int)Math.Round(r.Y), size, size));
     }
 
+    /// <summary>Drawn 8 times bigger on a 100x100 grid, then scaled down.</summary>
     public static Bitmap Render(int size)
     {
-        var src = Grid();
-        var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(bmp);
-        g.Clear(Color.Transparent);
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        if (size % N == 0)
+        int big = size * 8;
+        using var server = new Bitmap(big, big, PixelFormat.Format32bppArgb);
+        using (var g = Canvas(server))
         {
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.DrawImage(src, new Rectangle(0, 0, size, size));
+            if (size < 28) SmallServer(g, size); else Server(g);
         }
-        else
+
+        using var all = new Bitmap(big, big, PixelFormat.Format32bppArgb);
+        using (var g = Canvas(all))
         {
-            int big = (size / N + 1) * N * 2;
-            using var crisp = new Bitmap(big, big, PixelFormat.Format32bppArgb);
-            using (var cg = Graphics.FromImage(crisp))
-            {
-                cg.InterpolationMode = InterpolationMode.NearestNeighbor;
-                cg.PixelOffsetMode = PixelOffsetMode.Half;
-                cg.DrawImage(src, new Rectangle(0, 0, big, big));
-            }
+            float m = size >= 32 ? 3 : 0;   // a hair of margin at bigger sizes
+            using var tile = Round(m, m, 100 - 2 * m, 100 - 2 * m, 23);
+            using var b = new LinearGradientBrush(new RectangleF(-1, -1, 102, 102), TileTop, TileBottom, 70f);
+            g.FillPath(b, tile);
+            g.ResetTransform();
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+            g.DrawImage(server, new Rectangle(0, 0, big, big));
+        }
+
+        var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        using (var ia = new ImageAttributes())
+        {
+            ia.SetWrapMode(WrapMode.TileFlipXY);   // no see-through line at the edges
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawImage(crisp, new Rectangle(0, 0, size, size));
+            g.DrawImage(all, new Rectangle(0, 0, size, size), 0, 0, big, big, GraphicsUnit.Pixel, ia);
         }
         return bmp;
+    }
+
+    static Graphics Canvas(Bitmap bmp)
+    {
+        var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.ScaleTransform(bmp.Width / 100f, bmp.Height / 100f);
+        return g;
+    }
+
+    /// <summary>Four bays, the second one picked.</summary>
+    static void Server(Graphics g)
+    {
+        const float depth = 12.5f, w = 44, h = 52, x = 50 - (w + depth) / 2, y = 50 - (h - depth) / 2;
+        Box(g, x, y, w, h, depth, 5, 2.2f);
+
+        const float bay = 8.6f, gap = (h - 4 * bay) / 5;
+        for (int i = 0; i < 4; i++)
+        {
+            float by = y + gap + i * (bay + gap);
+            Fill(g, i == 1 ? Picked : Tint(0.32), x + 5, by, w - 10, bay, 2.6f);
+            g.FillEllipse(Brushes.White, x + w - 12.4f, by + bay / 2 - 2.1f, 4.2f, 4.2f);
+        }
+    }
+
+    /// <summary>Tray and title bar sizes: three bays on whole pixels, or they get blurry.</summary>
+    static void SmallServer(Graphics g, int size)
+    {
+        float px = 100f / size;
+        int left = (int)MathF.Round(size * 0.22f), wide = (int)MathF.Round(size * 0.66f) - left, depth = (int)MathF.Round(size * 0.12f);
+        int bay = size < 24 ? 1 : 2, mid = size < 20 ? 2 : 3, high = 4 + 2 * bay + mid;   // one pixel around and between the bays
+        int top = (size - high - depth) / 2 + depth;
+
+        Box(g, left * px, top * px, wide * px, high * px, depth * px, 0, 0);
+        void Bay(int down, int tall, Color c) => Fill(g, c, (left + 1) * px, (top + down) * px, (wide - 2) * px, tall * px, 0);
+        Bay(1, bay, Tint(0.42));
+        Bay(2 + bay, mid, Picked);
+        Bay(3 + bay + mid, bay, Tint(0.42));
+    }
+
+    /// <summary>A box seen from the front, going back up and right. gap = the see-through line between its faces.</summary>
+    static void Box(Graphics g, float x, float y, float w, float h, float depth, float r, float gap)
+    {
+        // Outline of the whole box: the front, the same shape moved back, and what's between them
+        using var body = new GraphicsPath(FillMode.Winding);
+        using (var front = Round(x, y, w, h, r)) body.AddPath(front, false);
+        using (var back = Round(x + depth, y - depth, w, h, r)) body.AddPath(back, false);
+        float k = r * (1 - MathF.Sqrt(0.5f));
+        body.AddPolygon(new PointF[] { new(x + k, y + k), new(x + k + depth, y + k - depth), new(x + w - k + depth, y + h - k - depth), new(x + w - k, y + h - k) });
+
+        using (var side = new SolidBrush(Tint(0.40))) g.FillPath(side, body);
+
+        // The top is everything above the line from the front's top right corner to the back's
+        float e = x + w + y;
+        var state = g.Save();
+        using (var above = new GraphicsPath())
+        {
+            above.AddPolygon(new PointF[] { new(-100, -100), new(e + 100, -100), new(-100, e + 100) });
+            g.SetClip(above);
+            using var top = new SolidBrush(Tint(0.14));
+            g.FillPath(top, body);
+        }
+        g.Restore(state);
+
+        if (gap > 0)
+        {
+            g.CompositingMode = CompositingMode.SourceCopy;
+            Fill(g, Color.Transparent, x - gap, y - gap, w + 2 * gap, h + 2 * gap, r + gap);
+            using (var cut = new Pen(Color.Transparent, gap)) g.DrawLine(cut, x + w - 1, y + 1, x + w + depth + 4, y - depth - 4);
+            g.CompositingMode = CompositingMode.SourceOver;
+        }
+        Fill(g, Color.White, x, y, w, h, r);
+    }
+
+    static void Fill(Graphics g, Color c, float x, float y, float w, float h, float r)
+    {
+        using var b = new SolidBrush(c);
+        using var p = Round(x, y, w, h, r);
+        g.FillPath(b, p);
+    }
+
+    static GraphicsPath Round(float x, float y, float w, float h, float r)
+    {
+        var p = new GraphicsPath();
+        if (r <= 0) { p.AddRectangle(new RectangleF(x, y, w, h)); return p; }
+        float d = 2 * r;
+        p.AddArc(x, y, d, d, 180, 90);
+        p.AddArc(x + w - d, y, d, d, 270, 90);
+        p.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+        p.AddArc(x, y + h - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
     }
 
     public static void WriteIco(string path)
