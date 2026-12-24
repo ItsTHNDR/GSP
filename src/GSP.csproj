@@ -9,7 +9,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>GSP</AssemblyName>
     <RootNamespace>GSP</RootNamespace>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <Product>GSP</Product>
     <Description>Game Server Picker</Description>
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" Condition="Exists('app.ico')" />
+    <EmbeddedResource Include="more\*.png" LogicalName="more.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

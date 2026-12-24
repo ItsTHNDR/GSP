@@ -270,7 +270,7 @@ public sealed class SettingsDialog : DarkDialog
 {
     sealed record Option(string Title, string Desc, Func<bool> Get, Action<bool> Set);
     readonly Option[] options;
-    readonly int rowTop, rowH;
+    readonly int rowTop, rowH, moreTop;
 
     public SettingsDialog()
     {
@@ -283,13 +283,25 @@ public sealed class SettingsDialog : DarkDialog
         int p = this.S(24);
         rowTop = this.S(70);
         rowH = this.S(64);
-        ClientSize = new Size(this.S(480), rowTop + options.Length * (rowH + this.S(8)) + this.S(16) + this.S(38) + p);
+        moreTop = rowTop + options.Length * (rowH + this.S(8)) + this.S(14);
+        ClientSize = new Size(this.S(480), moreTop + this.S(28) + MoreApp.All.Length * (rowH + this.S(8)) + this.S(16) + this.S(38) + p);
+        for (int i = 0; i < MoreApp.All.Length; i++)
+        {
+            var app = MoreApp.All[i];
+            var get = new FlatButton { Text = "Get", Surface = Theme.Card };
+            get.Size = get.Measure();
+            var r = MoreRow(i);
+            get.Location = new Point(r.Right - this.S(14) - get.Width, r.Y + (r.Height - get.Height) / 2);
+            get.Click += (_, _) => { if (!app.Open()) MessageDialog.Show(this, "Couldn't open the browser", app.Page, null, "OK"); };
+            Controls.Add(get);
+        }
         var done = new FlatButton { Text = "Done", Primary = true };
         done.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
         ButtonsRow(p, done);
     }
 
     Rectangle Row(int i) => new(this.S(24), rowTop + i * (rowH + this.S(8)), ClientSize.Width - this.S(48), rowH);
+    Rectangle MoreRow(int i) => new(this.S(24), moreTop + this.S(28) + i * (rowH + this.S(8)), ClientSize.Width - this.S(48), rowH);
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -330,6 +342,17 @@ public sealed class SettingsDialog : DarkDialog
             int tw = track.X - r.X - this.S(28);
             Theme.Text(g, options[i].Title, Theme.Name, Theme.TextPrimary, new Rectangle(r.X + this.S(14), r.Y + this.S(10), tw, this.S(22)));
             Theme.Text(g, options[i].Desc, Theme.Small, Theme.TextSecondary, new Rectangle(r.X + this.S(14), r.Y + this.S(33), tw, this.S(20)));
+        }
+        Theme.Text(g, "MORE FROM ITSTHNDR", Theme.Section, Theme.TextMuted, new Rectangle(p, moreTop, w, this.S(18)));
+        for (int i = 0; i < MoreApp.All.Length; i++)
+        {
+            var r = MoreRow(i);
+            var app = MoreApp.All[i];
+            Theme.FillRound(g, Theme.Card, r, this.S(10));
+            int size = this.S(36), tx = r.X + this.S(14) + size + this.S(14), tw = r.Right - this.S(100) - tx;
+            g.DrawImage(app.Icon(size), new Rectangle(r.X + this.S(14), r.Y + (r.Height - size) / 2, size, size));
+            Theme.Text(g, app.Name, Theme.Name, Theme.TextPrimary, new Rectangle(tx, r.Y + this.S(10), tw, this.S(22)));
+            Theme.Text(g, app.About, Theme.Small, Theme.TextSecondary, new Rectangle(tx, r.Y + this.S(33), tw, this.S(20)));
         }
     }
 }
