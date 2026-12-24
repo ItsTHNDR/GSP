@@ -18,3 +18,5 @@ Game Server Picker. Pick your server in games that don't let you.
 - **Unblock** puts a game back to normal. **Unblock everything** removes all of GSP's rules.
 
 Needs admin.
+
+If it helped, leave a star ⭐
